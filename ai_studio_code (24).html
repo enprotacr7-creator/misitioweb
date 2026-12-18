@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#36beff" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Nova AI</title>
+  <style>
+    :root {
+      --sky-top: #7be0ff;
+      --sky-mid: #38beff;
+      --sky-bot: #169ef2;
+      --glass: rgba(255, 255, 255, 0.20);
+      --glass-border: rgba(255, 255, 255, 0.34);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 50% 34%, var(--sky-top) 0%, var(--sky-mid) 52%, var(--sky-bot) 100%);
+      color: #ffffff;
+      user-select: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+    }
+
+    /* Aura viva ambiental */
+    .aura-ring {
+      position: absolute;
+      width: min(92vw, 390px);
+      height: min(92vw, 390px);
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.08) 45%, rgba(255,255,255,0) 72%);
+      pointer-events: none;
+      transition: transform 0.6s ease, opacity 0.6s ease;
+      opacity: 0.45;
+    }
+    body.listening .aura-ring { animation: breathe 3s infinite ease-in-out; opacity: 0.8; }
+    body.thinking .aura-ring { animation: breathe 1s infinite ease-in-out; opacity: 0.65; }
+    body.speaking .aura-ring { transform: scale(1.22); opacity: 0.95; }
+
+    @keyframes breathe {
+      0%, 100% { transform: scale(0.96); opacity: 0.52; }
+      50% { transform: scale(1.16); opacity: 0.88; }
+    }
+
+    /* Barra superior minimalista */
+    .top-bar {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      left: 16px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 15;
+    }
+
+    .glass-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(0, 75, 130, 0.12);
+    }
+
+    .icon-circle {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid var(--glass-border);
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #ffffff;
+      font-size: 17px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .top-actions { display: flex; gap: 8px; align-items: center; }
+
+    /* Cara humana expresiva en SVG */
+    .face-stage {
+      position: relative;
+      width: min(84vw, 350px);
+      height: min(84vw, 350px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+      z-index: 5;
+    }
+
+    svg.face {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      filter: drop-shadow(0 12px 28px rgba(0, 80, 145, 0.18));
+    }
+
+    .brow {
+      fill: none;
+      stroke: #ffffff;
+      stroke-width: 9.5;
+      stroke-linecap: round;
+      transition: d 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .eye-shape {
+      fill: #ffffff;
+      transition: d 0.16s ease, opacity 0.14s ease;
+    }
+
+    .eye-happy-arc {
+      fill: none;
+      stroke: #ffffff;
+      stroke-width: 13.5;
+      stroke-linecap: round;
+      opacity: 0;
+      transition: opacity 0.16s ease;
+    }
+
+    .cheek {
+      fill: rgba(255, 255, 255, 0.30);
+      opacity: 0;
+      transition: opacity 0.45s ease;
+    }
+    body.emo-feliz .cheek, body.emo-tierna .cheek { opacity: 1; }
+
+    .mouth-stroke {
+      fill: none;
+      stroke: #ffffff;
+      stroke-width: 12.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: d 0.18s ease, opacity 0.1s ease;
+    }
+
+    .mouth-fill {
+      fill: #ffffff;
+      opacity: 0;
+      transition: opacity 0.08s ease;
+    }
+
+    /* Subtítulos e indicadores abajo */
+    .bottom-hud {
+      position: fixed;
+      bottom: max(20px, env(safe-area-inset-bottom));
+      left: 16px;
+      right: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      z-index: 14;
+      pointer-events: none;
+    }
+
+    .transcript {
+      font-size: 16px;
+      font-weight: 500;
+      line-height: 1.4;
+      text-align: center;
+      max-width: 480px;
+      min-height: 24px;
+      color: rgba(255, 255, 255, 0.97);
+      text-shadow: 0 2px 10px rgba(0, 65, 120, 0.25);
+      padding: 0 8px;
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .status-pill {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(10px);
+    }
+
+    .dot-live {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #ffffff;
+      margin-right: 5px;
+      opacity: 0.5;
+    }
+    body.listening .dot-live { opacity: 1; box-shadow: 0 0 8px #ffffff; animation: blinkDot 1.3s infinite; }
+    @keyframes blinkDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+    /* Overlay de despertar (1 toque requerido por el navegador) */
+    .wake-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 50% 40%, rgba(72, 198, 255, 0.88), rgba(18, 142, 224, 0.94));
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 32px;
+      z-index: 40;
+      cursor: pointer;
+      transition: opacity 0.4s ease;
+    }
+    .wake-overlay.hidden { opacity: 0; pointer-events: none; }
+    .wake-logo {
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.22);
+      border: 2px solid rgba(255,255,255,0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 38px;
+      margin-bottom: 18px;
+      box-shadow: 0 12px 30px rgba(0, 80, 140, 0.22);
+    }
+    .wake-overlay h1 { font-size: 28px; font-weight: 700; margin-bottom: 10px; }
+    .wake-overlay p { font-size: 14.5px; max-width: 340px; line-height: 1.55; opacity: 0.95; }
+    .wake-btn {
+      margin-top: 26px;
+      padding: 14px 32px;
+      border-radius: 999px;
+      background: #ffffff;
+      color: #1698e8;
+      font-weight: 700;
+      font-size: 16px;
+      box-shadow: 0 12px 28px rgba(0, 65, 125, 0.25);
+    }
+
+    /* Modales limpios tipo app nativa */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 42, 78, 0.55);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+    }
+    .sheet-backdrop.open { display: flex; }
+
+    .sheet {
+      width: 100%;
+      max-width: 520px;
+      max-height: 86dvh;
+      overflow-y: auto;
+      background: #ffffff;
+      color: #173044;
+      border-radius: 26px 26px 0 0;
+      padding: 22px 20px max(24px, env(safe-area-inset-bottom));
+      box-shadow: 0 -10px 40px rgba(0,0,0,0.25);
+      animation: slideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes slideUp { from { transform: translateY(40px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+    .sheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .sheet-head h2 { font-size: 19px; font-weight: 700; }
+    .close-x {
+      width: 32px; height: 32px; border-radius: 50%; border: none;
+      background: #edf4fa; color: #36556d; font-size: 16px; font-weight: 700; cursor: pointer;
+    }
+
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 12px; font-weight: 700; color: #4c6c86; margin-bottom: 5px; }
+    .field input, .field select, .field textarea {
+      width: 100%; padding: 11px 12px; border-radius: 12px; border: 1.5px solid #d5e6f3;
+      font-size: 14px; font-family: inherit; outline: none; background: #fbfdff;
+    }
+    .field input:focus, .field textarea:focus { border-color: #1ea6f5; }
+    .field small { display: block; font-size: 11.5px; color: #69869e; margin-top: 5px; line-height: 1.4; }
+
+    .btn-primary {
+      width: 100%; padding: 13px; border: none; border-radius: 14px;
+      background: linear-gradient(135deg, #35baff, #1799eb);
+      color: #ffffff; font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+
+    /* Tarjetas de Proyectos */
+    .project-card {
+      background: #f4f9fd;
+      border: 1px solid #dfeef9;
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .project-card h3 { font-size: 16px; margin-bottom: 4px; color: #12334d; }
+    .project-card p { font-size: 13px; color: #4e6d85; margin-bottom: 10px; line-height: 1.4; }
+    .task-row {
+      display: flex; align-items: center; gap: 8px; padding: 6px 0;
+      font-size: 13.5px; cursor: pointer; border-top: 1px solid #e6f1fa;
+    }
+    .task-row.done span { text-decoration: line-through; opacity: 0.55; }
+    .notes-box { margin-top: 8px; font-size: 12px; color: #3d6280; background: #eaf4fc; padding: 8px 10px; border-radius: 10px; }
+  </style>
+</head>
+<body class="emo-neutral">
+  <div class="aura-ring"></div>
+
+  <!-- Barra superior limpia -->
+  <div class="top-bar">
+    <button class="glass-pill" id="projectsBtn">📋 <span id="projCountText">Proyectos: 0</span></button>
+    <div class="top-actions">
+      <button class="icon-circle" id="torchBtn" title="Linterna">🔦</button>
+      <button class="icon-circle" id="muteBtn" title="Pausar/Reanudar micrófono">🎙️</button>
+      <button class="icon-circle" id="settingsBtn" title="Configuración">⚙️</button>
+    </div>
+  </div>
+
+  <!-- Rostro humano emocional blanco sobre celeste -->
+  <div class="face-stage" id="faceStage">
+    <svg class="face" viewBox="0 0 300 300">
+      <ellipse class="cheek" cx="58" cy="176" rx="23" ry="12" />
+      <ellipse class="cheek" cx="242" cy="176" rx="23" ry="12" />
+
+      <path id="browLeft" class="brow" d="M 66 72 Q 94 60 120 70" />
+      <path id="browRight" class="brow" d="M 180 70 Q 206 60 234 72" />
+
+      <g id="eyesGroup">
+        <path id="eyeLeft" class="eye-shape" d="" />
+        <path id="eyeRight" class="eye-shape" d="" />
+        <path id="happyLeft" class="eye-happy-arc" d="M 68 134 Q 94 102 120 134" />
+        <path id="happyRight" class="eye-happy-arc" d="M 180 134 Q 206 102 232 134" />
+      </g>
+
+      <path id="mouthStroke" class="mouth-stroke" d="M 114 206 Q 150 228 186 206" />
+      <path id="mouthFill" class="mouth-fill" d="" />
+    </svg>
+  </div>
+
+  <!-- Subtítulos y estado -->
+  <div class="bottom-hud">
+    <div class="transcript" id="transcript"></div>
+    <div class="status-row">
+      <div class="status-pill"><span class="dot-live"></span><span id="stateText">En espera</span></div>
+    </div>
+  </div>
+
+  <!-- Pantalla inicial de 1 toque -->
+  <div class="wake-overlay" id="wakeOverlay">
+    <div class="wake-logo">✨</div>
+    <h1>Despertar a Nova</h1>
+    <p id="wakeMsg">Toca una vez para activar su micrófono continuo, su voz humana y el control de tus proyectos y funciones del celular.</p>
+    <div class="wake-btn">Comenzar</div>
+  </div>
+
+  <!-- Modal Configuración -->
+  <div class="sheet-backdrop" id="settingsSheet">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2>Cerebro, Voz y Dispositivos</h2>
+        <button class="close-x" onclick="closeSheet('settingsSheet')">✕</button>
+      </div>
+      <div class="field">
+        <label>API Key de Gemini (Google AI Studio)</label>
+        <input type="password" id="apiKeyInput" placeholder="AIza..." />
+        <small>Consíguela gratis en <b>aistudio.google.com</b>. Se guarda solo en tu celular.</small>
+      </div>
+      <div class="field">
+        <label>Voz Humana de Nova (Gemini 3.8 TTS)</label>
+        <select id="voiceInput">
+          <option value="Aoede">Aoede — Cálida, expresiva y muy humana</option>
+          <option value="Kore">Kore — Clara, dulce y entusiasta</option>
+          <option value="Zephyr">Zephyr — Natural, relajada y cercana</option>
+          <option value="Leda">Leda — Suave y empática</option>
+          <option value="LOCAL">Solo voz local del celular</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Tu nombre (para que Nova te hable personal)</label>
+        <input type="text" id="userNameInput" placeholder="Ej: Alex" />
+      </div>
+      <div class="field">
+        <label>Dispositivos Externos / IoT / PC (JSON opcional)</label>
+        <textarea id="iotInput" rows="3" placeholder='{"luz":"http://192.168.1.50/led/on","ventilador":"http://192.168.1.50/fan"}'></textarea>
+        <small>Conecta cualquier ESP32, Arduino Wi-Fi o webhook en tu red local.</small>
+      </div>
+      <button class="btn-primary" id="saveSettingsBtn">Guardar cambios</button>
+    </div>
+  </div>
+
+  <!-- Modal Proyectos -->
+  <div class="sheet-backdrop" id="projectsSheet">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2>Tus Proyectos con Nova</h2>
+        <button class="close-x" onclick="closeSheet('projectsSheet')">✕</button>
+      </div>
+      <div id="projectsContainer"></div>
+    </div>
+  </div>
+
+  <script>
+    // ================= ELEMENTOS Y ESTADO =================
+    const faceStage = document.getElementById('faceStage');
+    const eyesGroup = document.getElementById('eyesGroup');
+    const eyeLeft = document.getElementById('eyeLeft');
+    const eyeRight = document.getElementById('eyeRight');
+    const happyLeft = document.getElementById('happyLeft');
+    const happyRight = document.getElementById('happyRight');
+    const browLeft = document.getElementById('browLeft');
+    const browRight = document.getElementById('browRight');
+    const mouthStroke = document.getElementById('mouthStroke');
+    const mouthFill = document.getElementById('mouthFill');
+    const transcriptEl = document.getElementById('transcript');
+    const stateTextEl = document.getElementById('stateText');
+    const wakeOverlay = document.getElementById('wakeOverlay');
+    const wakeMsg = document.getElementById('wakeMsg');
+    const projCountText = document.getElementById('projCountText');
+    const muteBtn = document.getElementById('muteBtn');
+    const torchBtn = document.getElementById('torchBtn');
+
+    let config = {
+      apiKey: localStorage.getItem('nova_api_key') || '',
+      voiceName: localStorage.getItem('nova_voice_name') || 'Aoede',
+      userName: localStorage.getItem('nova_user_name') || '',
+      iot: JSON.parse(localStorage.getItem('nova_iot') || '{}')
+    };
+
+    let projects = JSON.parse(localStorage.getItem('nova_projects') || '[]');
+    let history = [];
+    let appState = 'idle';
+    let currentEmotion = 'neutral';
+    let isAwake = false;
+    let isMuted = false;
+    let recognition = null;
+    let audioCtx = null;
+    let analyser = null;
+    let mouthFrame = null;
+    let smoothVolume = 0;
+    let torchStream = null;
+    let torchOn = false;
+
+    // ================= ROSTRO HUMANO Y EMOCIONES =================
+    function eyePath(cx, cy, rx, ry) {
+      const k = 0.55228;
+      return `M ${cx} ${cy - ry}
+              C ${cx + rx * k} ${cy - ry}, ${cx + rx} ${cy - ry * k}, ${cx + rx} ${cy}
+              C ${cx + rx} ${cy + ry * k}, ${cx + rx * k} ${cy + ry}, ${cx} ${cy + ry}
+              C ${cx - rx * k} ${cy + ry}, ${cx - rx} ${cy + ry * k}, ${cx - rx} ${cy}
+              C ${cx - rx} ${cy - ry * k}, ${cx - rx * k} ${cy - ry}, ${cx} ${cy - ry} Z`;
+    }
+
+    function setEmotion(emo = 'neutral') {
+      currentEmotion = emo;
+      document.body.classList.remove('emo-neutral','emo-feliz','emo-sorprendida','emo-pensativa','emo-tierna','emo-bromista','emo-curiosa');
+      document.body.classList.add('emo-' + emo);
+
+      happyLeft.style.opacity = '0'; happyRight.style.opacity = '0';
+      eyeLeft.style.opacity = '1'; eyeRight.style.opacity = '1';
+      eyesGroup.style.transform = 'translate(0px, 0px)';
+
+      if (emo === 'feliz') {
+        eyeLeft.style.opacity = '0'; eyeRight.style.opacity = '0';
+        happyLeft.style.opacity = '1'; happyRight.style.opacity = '1';
+        browLeft.setAttribute('d', 'M 66 64 Q 94 46 120 62');
+        browRight.setAttribute('d', 'M 180 62 Q 206 46 234 64');
+        mouthStroke.setAttribute('d', 'M 106 202 Q 150 244 194 202');
+        faceStage.style.transform = 'translateY(-6px) rotate(-2deg)';
+      } else if (emo === 'sorprendida') {
+        eyeLeft.setAttribute('d', eyePath(94, 126, 26, 37));
+        eyeRight.setAttribute('d', eyePath(206, 126, 26, 37));
+        browLeft.setAttribute('d', 'M 66 54 Q 94 36 120 54');
+        browRight.setAttribute('d', 'M 180 54 Q 206 36 234 54');
+        mouthStroke.setAttribute('d', 'M 136 212 Q 150 198 164 212 Q 150 232 136 212');
+        faceStage.style.transform = 'scale(1.04) translateY(-4px)';
+      } else if (emo === 'pensativa') {
+        eyeLeft.setAttribute('d', eyePath(94, 128, 22, 21));
+        eyeRight.setAttribute('d', eyePath(206, 124, 22, 30));
+        browLeft.setAttribute('d', 'M 68 78 Q 94 74 118 76');
+        browRight.setAttribute('d', 'M 182 62 Q 206 50 232 64');
+        mouthStroke.setAttribute('d', 'M 126 214 Q 152 208 176 218');
+        eyesGroup.style.transform = 'translate(10px, -8px)';
+        faceStage.style.transform = 'rotate(4deg)';
+      } else if (emo === 'tierna') {
+        eyeLeft.setAttribute('d', eyePath(94, 130, 23, 28));
+        eyeRight.setAttribute('d', eyePath(206, 130, 23, 28));
+        browLeft.setAttribute('d', 'M 66 78 Q 94 70 118 58');
+        browRight.setAttribute('d', 'M 182 58 Q 206 70 234 78');
+        mouthStroke.setAttribute('d', 'M 118 212 Q 150 228 182 212');
+        faceStage.style.transform = 'rotate(-5deg) translateY(3px)';
+      } else if (emo === 'bromista') {
+        eyeLeft.style.opacity = '0'; happyLeft.style.opacity = '1';
+        eyeRight.setAttribute('d', eyePath(206, 128, 23, 31));
+        browLeft.setAttribute('d', 'M 68 70 Q 94 62 118 70');
+        browRight.setAttribute('d', 'M 180 56 Q 208 44 234 60');
+        mouthStroke.setAttribute('d', 'M 114 212 Q 154 228 192 198');
+        faceStage.style.transform = 'rotate(5deg)';
+      } else if (emo === 'curiosa') {
+        eyeLeft.setAttribute('d', eyePath(94, 128, 25, 34));
+        eyeRight.setAttribute('d', eyePath(206, 128, 21, 25));
+        browLeft.setAttribute('d', 'M 66 58 Q 94 44 120 60');
+        browRight.setAttribute('d', 'M 182 74 Q 206 70 232 76');
+        mouthStroke.setAttribute('d', 'M 122 212 Q 150 222 178 212');
+        faceStage.style.transform = 'rotate(-7deg)';
+      } else {
+        eyeLeft.setAttribute('d', eyePath(94, 128, 23, 31));
+        eyeRight.setAttribute('d', eyePath(206, 128, 23, 31));
+        browLeft.setAttribute('d', 'M 68 72 Q 94 60 118 70');
+        browRight.setAttribute('d', 'M 182 70 Q 206 60 232 72');
+        mouthStroke.setAttribute('d', 'M 114 208 Q 150 230 186 208');
+        faceStage.style.transform = 'rotate(0deg) translateY(0px)';
+      }
+    }
+
+    function setAppState(state, text, emo) {
+      appState = state;
+      document.body.classList.remove('idle', 'listening', 'thinking', 'speaking');
+      document.body.classList.add(state);
+      if (emo) setEmotion(emo);
+
+      if (state === 'listening') {
+        stateTextEl.textContent = isMuted ? 'Micrófono pausado' : 'Escuchando...';
+        stopMouthSync();
+      } else if (state === 'thinking') {
+        stateTextEl.textContent = 'Pensando...';
+        stopMouthSync();
+        setEmotion('pensativa');
+      } else if (state === 'speaking') {
+        stateTextEl.textContent = 'Hablando';
+      } else {
+        stateTextEl.textContent = 'Lista';
+        stopMouthSync();
+      }
+      if (typeof text === 'string') transcriptEl.textContent = text;
+    }
+
+    function blinkLoop() {
+      setTimeout(() => {
+        if (currentEmotion !== 'feliz' && appState !== 'thinking') {
+          eyeLeft.setAttribute('d', eyePath(94, 128, 24, 3));
+          if (currentEmotion !== 'bromista') eyeRight.setAttribute('d', eyePath(206, 128, 24, 3));
+          setTimeout(() => {
+            setEmotion(currentEmotion);
+            if (appState === 'listening' && Math.random() > 0.45) {
+              eyesGroup.style.transform = `translate(${(Math.random()-0.5)*12}px, ${(Math.random()-0.5)*6}px)`;
+            }
+          }, 125);
+        }
+        blinkLoop();
+      }, 2100 + Math.random() * 3600);
+    }
+    setEmotion('neutral');
+    blinkLoop();
+
+    // Boca sincronizada con audio real (AnalyserNode) o fallback suave
+    function startMouthSync(useRealAnalyser) {
+      mouthStroke.style.opacity = '0';
+      mouthFill.style.opacity = '1';
+      const dataArray = useRealAnalyser && analyser ? new Uint8Array(analyser.fftSize) : null;
+      let t = 0;
+
+      function frame() {
+        if (appState !== 'speaking') return;
+        let open = 8, width = 26;
+
+        if (dataArray && analyser) {
+          analyser.getByteTimeDomainData(dataArray);
+          let sum = 0;
+          for (let i = 0; i < dataArray.length; i++) {
+            sum += Math.abs(dataArray[i] - 128);
+          }
+          const rawVol = Math.min(1, (sum / dataArray.length) / 26);
+          smoothVolume = smoothVolume * 0.55 + rawVol * 0.45;
+          open = 5 + smoothVolume * 30;
+          width = 22 + smoothVolume * 14;
+        } else {
+          t += 0.24;
+          open = Math.max(6, Math.abs(Math.sin(t) * 20 + Math.cos(t * 2.1) * 8));
+          width = 24 + Math.sin(t * 1.4) * 8;
+        }
+
+        const cx = 150, cy = 206;
+        mouthFill.setAttribute('d', `
+          M ${cx - width} ${cy}
+          Q ${cx} ${cy + 5} ${cx + width} ${cy}
+          Q ${cx + width} ${cy + open + 5} ${cx} ${cy + open + 10}
+          Q ${cx - width} ${cy + open + 5} ${cx - width} ${cy} Z
+        `);
+        mouthFrame = requestAnimationFrame(frame);
+      }
+      cancelAnimationFrame(mouthFrame);
+      mouthFrame = requestAnimationFrame(frame);
+    }
+
+    function stopMouthSync() {
+      cancelAnimationFrame(mouthFrame);
+      mouthFill.style.opacity = '0';
+      mouthStroke.style.opacity = '1';
+      smoothVolume = 0;
+    }
+
+    // ================= VOZ HUMANA GEMINI 3.8 TTS =================
+    function pcmBase64ToWavBuffer(base64, sampleRate = 24000) {
+      const bin = atob(base64);
+      const pcm = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) pcm[i] = bin.charCodeAt(i);
+      const wav = new ArrayBuffer(44 + pcm.length);
+      const v = new DataView(wav);
+      const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+      str(0, 'RIFF'); v.setUint32(4, 36 + pcm.length, true);
+      str(8, 'WAVE'); str(12, 'fmt ');
+      v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, sampleRate, true); v.setUint32(28, sampleRate * 2, true);
+      v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+      str(36, 'data'); v.setUint32(40, pcm.length, true);
+      new Uint8Array(wav, 44).set(pcm);
+      return wav;
+    }
+
+    function base64ToArrayBuffer(base64) {
+      const bin = atob(base64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return arr.buffer;
+    }
+
+    async function speakHuman(text, emotion) {
+      stopRec();
+
+      const styleMap = {
+        feliz: 'warm, cheerful, smiling and genuinely happy Latin American Spanish',
+        sorprendida: 'excited, genuinely surprised and lively Latin American Spanish',
+        pensativa: 'thoughtful, calm and reflective Latin American Spanish',
+        tierna: 'gentle, caring, empathetic and warm Latin American Spanish',
+        bromista: 'playful, friendly and lightly amused Latin American Spanish',
+        curiosa: 'curious, upbeat and engaged Latin American Spanish',
+        neutral: 'natural, friendly, relaxed conversational Latin American Spanish'
+      };
+
+      if (config.apiKey && config.voiceName !== 'LOCAL' && audioCtx) {
+        try {
+          if (audioCtx.state === 'suspended') await audioCtx.resume();
+          const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.apiKey },
+            body: JSON.stringify({
+              contents: [{
+                role: 'user',
+                parts: [{
+                  text: text,
+                  speechMetadata: { style: styleMap[emotion] || styleMap.neutral }
+                }]
+              }],
+              generationConfig: {
+                responseModalities: ['AUDIO'],
+                speechConfig: {
+                  voiceConfig: { prebuiltVoiceConfig: { voiceName: config.voiceName } }
+                }
+              }
+            })
+          });
+
+          const data = await res.json();
+          const inline = data?.candidates?.[0]?.content?.parts?.find(p => p.inlineData)?.inlineData;
+          if (inline?.data) {
+            const mime = (inline.mimeType || 'audio/wav').toLowerCase();
+            let buffer;
+            if (mime.includes('l16') || mime.includes('pcm')) {
+              const rateMatch = mime.match(/rate=(\d+)/);
+              buffer = pcmBase64ToWavBuffer(inline.data, rateMatch ? Number(rateMatch[1]) : 24000);
+            } else {
+              buffer = base64ToArrayBuffer(inline.data);
+            }
+
+            const decoded = await audioCtx.decodeAudioData(buffer);
+            await new Promise(resolve => {
+              const src = audioCtx.createBufferSource();
+              src.buffer = decoded;
+              src.connect(analyser);
+              analyser.connect(audioCtx.destination);
+              setAppState('speaking', text, emotion);
+              startMouthSync(true);
+              src.onended = () => {
+                setAppState('listening', null, 'neutral');
+                startRec();
+                resolve();
+              };
+              src.start(0);
+            });
+            return;
+          }
+        } catch (err) {
+          console.warn('TTS fallback local:', err);
+        }
+      }
+
+      // Fallback voz del dispositivo
+      await new Promise(resolve => {
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        const voices = speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith('es'));
+        u.voice = voices.find(v => /natural|neural|online|google/i.test(v.name)) || voices[0] || null;
+        u.lang = 'es-419';
+        setAppState('speaking', text, emotion);
+        startMouthSync(false);
+        let doneFlag = false;
+        const done = () => {
+          if (doneFlag) return;
+          doneFlag = true;
+          setAppState('listening', null, 'neutral');
+          startRec();
+          resolve();
+        };
+        u.onend = done;
+        u.onerror = done;
+        speechSynthesis.speak(u);
+        setTimeout(done, Math.max(4000, text.length * 95));
+      });
+    }
+
+    // ================= ACCIONES REALES DEL CELULAR Y PROYECTOS =================
+    async function toggleTorch(on) {
+      try {
+        if (on) {
+          if (!torchStream) {
+            torchStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } });
+          }
+          const track = torchStream.getVideoTracks()[0];
+          await track.applyConstraints({ advanced: [{ torch: true }] });
+          torchOn = true;
+          torchBtn.style.background = '#ffffff';
+          torchBtn.style.color = '#1698e8';
+          return 'Linterna encendida.';
+        } else {
+          if (torchStream) {
+            const track = torchStream.getVideoTracks()[0];
+            try { await track.applyConstraints({ advanced: [{ torch: false }] }); } catch (_) {}
+            torchStream.getTracks().forEach(t => t.stop());
+            torchStream = null;
+          }
+          torchOn = false;
+          torchBtn.style.background = '';
+          torchBtn.style.color = '#ffffff';
+          return 'Linterna apagada.';
+        }
+      } catch (e) {
+        return 'Tu navegador o dispositivo no permitió controlar el flash físico desde aquí (funciona mejor en Chrome de Android).';
+      }
+    }
+
+    torchBtn.onclick = async () => {
+      const msg = await toggleTorch(!torchOn);
+      transcriptEl.textContent = msg;
+    };
+
+    function playChime() {
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(660, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(880, audioCtx.currentTime + 0.25);
+      gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.6);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + 0.6);
+      if (navigator.vibrate) navigator.vibrate([250, 120, 250]);
+    }
+
+    function saveProjects() {
+      localStorage.setItem('nova_projects', JSON.stringify(projects));
+      projCountText.textContent = `Proyectos: ${projects.length}`;
+    }
+    saveProjects();
+
+    function renderProjects() {
+      const box = document.getElementById('projectsContainer');
+      if (!projects.length) {
+        box.innerHTML = '<p style="font-size:14px;color:#54738b;line-height:1.5;">Todavía no hay proyectos.<br><br>Dile a Nova algo como: <b>"Quiero empezar un proyecto de un brazo robótico"</b> o <b>"Crea un proyecto para mi tienda online"</b>.</p>';
+        return;
+      }
+      box.innerHTML = projects.map((p, pi) => `
+        <div class="project-card">
+          <h3>${p.nombre}</h3>
+          <p>${p.descripcion || 'Sin descripción'}</p>
+          ${(p.tareas || []).map((t, ti) => `
+            <div class="task-row ${t.hecho ? 'done' : ''}" onclick="toggleTask(${pi}, ${ti})">
+              <span>${t.hecho ? '✅' : '⬜'}</span>
+              <span>${t.texto}</span>
+            </div>
+          `).join('')}
+          ${(p.notas && p.notas.length) ? `<div class="notes-box">📝 ${p.notas.join(' • ')}</div>` : ''}
+        </div>
+      `).join('');
+    }
+
+    window.toggleTask = (pi, ti) => {
+      projects[pi].tareas[ti].hecho = !projects[pi].tareas[ti].hecho;
+      saveProjects();
+      renderProjects();
+    };
+
+    async function executeTool(name, args) {
+      if (name === 'linterna') return await toggleTorch(!!args.encender);
+
+      if (name === 'abrir_servicio') {
+        const s = (args.servicio || '').toLowerCase();
+        const q = encodeURIComponent(args.dato || '');
+        let url = '';
+        if (s.includes('youtube')) url = q ? `https://www.youtube.com/results?search_query=${q}` : 'https://www.youtube.com';
+        else if (s.includes('whatsapp')) url = args.dato ? `https://wa.me/?text=${q}` : 'https://wa.me/';
+        else if (s.includes('spotify')) url = q ? `https://open.spotify.com/search/${q}` : 'https://open.spotify.com';
+        else if (s.includes('maps') || s.includes('mapa')) url = `https://www.google.com/maps/search/${q}`;
+        else if (s.includes('llamar')) url = `tel:${(args.dato || '').replace(/[^0-9+]/g, '')}`;
+        else url = `https://www.google.com/search?q=${q || encodeURIComponent(s)}`;
+        window.open(url, '_blank');
+        return `Abrí ${args.servicio}.`;
+      }
+
+      if (name === 'ver_bateria') {
+        if (navigator.getBattery) {
+          const b = await navigator.getBattery();
+          return `Batería al ${Math.round(b.level * 100)}%${b.charging ? ', cargando' : ''}.`;
+        }
+        return 'Este navegador no expone el porcentaje de batería.';
+      }
+
+      if (name === 'temporizador') {
+        const seg = Math.max(1, Number(args.segundos || 10));
+        setTimeout(() => {
+          playChime();
+          speakHuman(`Oye, ya se cumplió tu temporizador de ${args.etiqueta || seg + ' segundos'}.`, 'feliz');
+        }, seg * 1000);
+        return `Temporizador puesto para ${seg} segundos.`;
+      }
+
+      if (name === 'crear_proyecto') {
+        projects.push({ nombre: args.nombre, descripcion: args.descripcion || '', tareas: [], notas: [] });
+        saveProjects();
+        return `Proyecto "${args.nombre}" creado.`;
+      }
+
+      if (name === 'agregar_tarea') {
+        const p = projects.find(x => x.nombre.toLowerCase().includes((args.proyecto || '').toLowerCase())) || projects[projects.length - 1];
+        if (!p) return 'No hay proyectos creados aún.';
+        p.tareas.push({ texto: args.tarea, hecho: false });
+        saveProjects();
+        return `Tarea agregada a ${p.nombre}.`;
+      }
+
+      if (name === 'completar_tarea') {
+        const p = projects.find(x => x.nombre.toLowerCase().includes((args.proyecto || '').toLowerCase())) || projects[projects.length - 1];
+        if (!p) return 'No encontré ese proyecto.';
+        const t = p.tareas.find(x => x.texto.toLowerCase().includes((args.tarea || '').toLowerCase()));
+        if (!t) return 'No encontré esa tarea.';
+        t.hecho = true;
+        saveProjects();
+        return `Tarea "${t.texto}" marcada como completada.`;
+      }
+
+      if (name === 'agregar_nota_proyecto') {
+        const p = projects.find(x => x.nombre.toLowerCase().includes((args.proyecto || '').toLowerCase())) || projects[projects.length - 1];
+        if (!p) return 'No encontré ese proyecto.';
+        p.notas = p.notas || [];
+        p.notas.push(args.nota);
+        saveProjects();
+        return `Nota guardada en ${p.nombre}.`;
+      }
+
+      if (name === 'ver_proyectos') {
+        return projects.length ? JSON.stringify(projects) : 'No hay proyectos todavía.';
+      }
+
+      if (name === 'controlar_iot') {
+        const url = config.iot[(args.dispositivo || '').toLowerCase()] || config.iot[args.dispositivo];
+        if (!url) return `No tengo la URL de "${args.dispositivo}" en Ajustes.`;
+        try {
+          await fetch(url, { mode: 'no-cors' });
+          return `Orden enviada a ${args.dispositivo}.`;
+        } catch (e) {
+          return `Error contactando ${args.dispositivo}.`;
+        }
+      }
+
+      return 'Acción completada.';
+    }
+
+    // ================= CEREBRO GEMINI =================
+    async function askNova(userText) {
+      setAppState('thinking', userText);
+
+      if (!config.apiKey) {
+        return {
+          emotion: 'tierna',
+          text: 'Estoy en modo de prueba. Pon tu clave gratuita de Gemini en la tuerquita de arriba para despertar mi voz humana y ayudarte con tus proyectos.'
+        };
+      }
+
+      history.push({ role: 'user', parts: [{ text: userText }] });
+      const tools = [{
+        functionDeclarations: [
+          { name: 'linterna', description: 'Enciende o apaga la linterna del celular', parameters: { type: 'OBJECT', properties: { encender: { type: 'BOOLEAN' } }, required: ['encender'] } },
+          { name: 'abrir_servicio', description: 'Abre youtube, whatsapp, spotify, maps, google o llamar', parameters: { type: 'OBJECT', properties: { servicio: { type: 'STRING' }, dato: { type: 'STRING' } }, required: ['servicio'] } },
+          { name: 'ver_bateria', description: 'Consulta el nivel de batería del celular', parameters: { type: 'OBJECT', properties: {} } },
+          { name: 'temporizador', description: 'Pone una alarma/temporizador en segundos', parameters: { type: 'OBJECT', properties: { segundos: { type: 'NUMBER' }, etiqueta: { type: 'STRING' } }, required: ['segundos'] } },
+          { name: 'crear_proyecto', description: 'Crea un proyecto nuevo para el usuario', parameters: { type: 'OBJECT', properties: { nombre: { type: 'STRING' }, descripcion: { type: 'STRING' } }, required: ['nombre'] } },
+          { name: 'agregar_tarea', description: 'Agrega una tarea a un proyecto', parameters: { type: 'OBJECT', properties: { proyecto: { type: 'STRING' }, tarea: { type: 'STRING' } }, required: ['tarea'] } },
+          { name: 'completar_tarea', description: 'Marca una tarea como hecha', parameters: { type: 'OBJECT', properties: { proyecto: { type: 'STRING' }, tarea: { type: 'STRING' } }, required: ['tarea'] } },
+          { name: 'agregar_nota_proyecto', description: 'Guarda una nota técnica, material o idea en un proyecto', parameters: { type: 'OBJECT', properties: { proyecto: { type: 'STRING' }, nota: { type: 'STRING' } }, required: ['nota'] } },
+          { name: 'ver_proyectos', description: 'Lista todos los proyectos, tareas y notas guardadas', parameters: { type: 'OBJECT', properties: {} } },
+          { name: 'controlar_iot', description: 'Activa un dispositivo físico externo ESP32/Arduino/PC por HTTP', parameters: { type: 'OBJECT', properties: { dispositivo: { type: 'STRING' } }, required: ['dispositivo'] } }
+        ]
+      }];
+
+      const userGreet = config.userName ? `El usuario se llama ${config.userName}. ` : '';
+      const sys = `${userGreet}Eres Nova, una IA compañera humana, brillante, cercana y proactiva que ayuda con sus proyectos (tecnología, electrónica, código, ideas) y controla funciones de su celular y dispositivos externos.
+Personalidad:
+- Habla como una amiga muy inteligente: natural, cálida, directa, con humor sutil cuando aplica. NUNCA suenes robótica ni uses frases de manual.
+- No uses emojis ni asteriscos ni markdown porque tu texto se convierte en voz hablada.
+- Empieza SIEMPRE tu respuesta final con UNA etiqueta de emoción: [feliz], [sorprendida], [pensativa], [tierna], [bromista], [curiosa] o [neutral].`;
+
+      try {
+        for (let step = 0; step < 3; step++) {
+          const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.apiKey },
+            body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: history.slice(-14), tools })
+          });
+          const data = await res.json();
+          const content = data?.candidates?.[0]?.content;
+          if (!content) break;
+          history.push(content);
+
+          const calls = (content.parts || []).filter(p => p.functionCall);
+          if (calls.length) {
+            const respParts = [];
+            for (const c of calls) {
+              const out = await executeTool(c.functionCall.name, c.functionCall.args || {});
+              respParts.push({ functionResponse: { name: c.functionCall.name, response: { result: out } } });
+            }
+            history.push({ role: 'user', parts: respParts });
+          } else {
+            const raw = content.parts?.[0]?.text?.trim() || '[neutral] Listo.';
+            const m = raw.match(/^\[(feliz|sorprendida|pensativa|tierna|bromista|curiosa|neutral)\]\s*/i);
+            return {
+              emotion: m ? m[1].toLowerCase() : 'neutral',
+              text: raw.replace(/^\[[^\]]+\]\s*/, '').replace(/[*_`#]/g, '')
+            };
+          }
+        }
+      } catch (e) {
+        return { emotion: 'tierna', text: 'Se me cortó la conexión un segundo, ¿me lo repites?' };
+      }
+      return { emotion: 'pensativa', text: 'Me quedé pensando de más, dime otra vez.' };
+    }
+
+    // ================= MICRÓFONO CONTINUO SIN BOTONES =================
+    function startRec() {
+      if (!isAwake || isMuted || !recognition) return;
+      if (appState === 'speaking' || appState === 'thinking') return;
+      try { recognition.start(); } catch (_) {}
+    }
+
+    function stopRec() {
+      if (!recognition) return;
+      try { recognition.stop(); } catch (_) {}
+    }
+
+    async function wakeUp() {
+      if (location.protocol === 'file:' || location.protocol === 'content:') {
+        wakeMsg.innerHTML = '⚠️ Abriste el archivo directo desde Descargas (<code>file://</code>) y Android bloquea el micrófono ahí.<br><br>Súbelo en 10 seg a <b>app.netlify.com/drop</b> (gratis con <b>https://</b>) y en Chrome toca <b>"Agregar a pantalla principal"</b>.';
+        return;
+      }
+
+      try {
+        const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+        s.getTracks().forEach(t => t.stop());
+      } catch (e) {
+        wakeMsg.textContent = '❌ Permiso de micrófono bloqueado. En Chrome toca el candado arriba junto a la URL → Permisos → Micrófono → Permitir.';
+        return;
+      }
+
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContextClass();
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        wakeMsg.textContent = 'Usa Google Chrome para activar el reconocimiento de voz.';
+        return;
+      }
+
+      wakeOverlay.classList.add('hidden');
+      isAwake = true;
+
+      recognition = new SR();
+      recognition.lang = 'es-PE';
+      recognition.continuous = true;
+      recognition.interimResults = true;
+
+      recognition.onresult = async (e) => {
+        if (appState === 'speaking' || appState === 'thinking' || isMuted) return;
+        let finalT = '', inter = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          if (e.results[i].isFinal) finalT += e.results[i][0].transcript;
+          else inter += e.results[i][0].transcript;
+        }
+        if (inter) transcriptEl.textContent = inter;
+        if (finalT.trim()) {
+          stopRec();
+          const ans = await askNova(finalT.trim());
+          await speakHuman(ans.text, ans.emotion);
+        }
+      };
+
+      recognition.onerror = (e) => {
+        if (e.error === 'not-allowed') {
+          isAwake = false;
+          stateTextEl.textContent = 'Micrófono denegado';
+        }
+      };
+
+      recognition.onend = () => {
+        if (isAwake && !isMuted && appState !== 'speaking' && appState !== 'thinking') {
+          setTimeout(startRec, 280);
+        }
+      };
+
+      const saludo = config.userName
+        ? `¡Hola ${config.userName}! Qué gusto escucharte. ¿Qué proyecto o tarea vamos a hacer hoy?`
+        : '¡Hola! Ya estoy despierta y lista para ayudarte con tu celular y tus proyectos. Cuéntame qué hacemos.';
+      await speakHuman(saludo, 'feliz');
+    }
+
+    wakeOverlay.addEventListener('click', wakeUp);
+
+    muteBtn.onclick = () => {
+      isMuted = !isMuted;
+      muteBtn.textContent = isMuted ? '🔇' : '🎙️';
+      if (isMuted) {
+        stopRec();
+        setAppState('listening', 'Micrófono en pausa', 'neutral');
+      } else {
+        setAppState('listening', '', 'neutral');
+        startRec();
+      }
+    };
+
+    // ================= MODALES =================
+    function openSheet(id) { document.getElementById(id).classList.add('open'); }
+    window.closeSheet = (id) => document.getElementById(id).classList.remove('open');
+
+    document.getElementById('projectsBtn').onclick = () => { renderProjects(); openSheet('projectsSheet'); };
+    document.getElementById('settingsBtn').onclick = () => {
+      document.getElementById('apiKeyInput').value = config.apiKey;
+      document.getElementById('voiceInput').value = config.voiceName;
+      document.getElementById('userNameInput').value = config.userName;
+      document.getElementById('iotInput').value = JSON.stringify(config.iot);
+      openSheet('settingsSheet');
+    };
+
+    document.getElementById('saveSettingsBtn').onclick = () => {
+      config.apiKey = document.getElementById('apiKeyInput').value.trim();
+      config.voiceName = document.getElementById('voiceInput').value;
+      config.userName = document.getElementById('userNameInput').value.trim();
+      try { config.iot = JSON.parse(document.getElementById('iotInput').value || '{}'); } catch (_) {}
+      localStorage.setItem('nova_api_key', config.apiKey);
+      localStorage.setItem('nova_voice_name', config.voiceName);
+      localStorage.setItem('nova_user_name', config.userName);
+      localStorage.setItem('nova_iot', JSON.stringify(config.iot));
+      closeSheet('settingsSheet');
+    };
+  </script>
+</body>
+</html>
